@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>3D 特戰英豪練槍器 - 終極修復版</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            font-family: 'Segoe UI', Microsoft JhengHei, sans-serif;
+            user-select: none;
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 22px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            line-height: 1.5;
+            z-index: 10;
+        }
+        #ammo-display {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            color: #ff4655; 
+            font-size: 48px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+        #reload-prompt {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff4655;
+            font-size: 28px;
+            font-weight: bold;
+            display: none;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 10;
+        }
+        #combat-log {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 26px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            transition: all 0.1s ease;
+            z-index: 10;
+        }
+        
+        /* 🎯 十字準心 UI */
+        #crosshair-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 100px;
+            height: 100px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+        }
+        .ch-line {
+            position: absolute;
+            background: #00ff00; 
+        }
+
+        #instructions {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 25, 35, 0.95);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-align: center;
+            z-index: 999;
+        }
+        h1 { color: #ff4655; margin-bottom: 5px; }
+        .stat-val { color: #ff4655; font-weight: bold; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="instructions">
+        <h1>3D VALORANT AIM TRAINER</h1>
+        <p style="font-size: 18px; color: #ff4655; font-weight: bold;">【核心更新：全自動連發與人形假人】</p>
+        <p style="font-size: 16px; margin-top: 0; max-width: 600px;">
+            按住左鍵可<span class="stat-val">全自動連發</span>！首發完全精準，隨後鏡頭與彈道會因後座力大幅上揚，需要向下壓槍或停火重置。
+        </p>
+        <p style="color: #ccc; margin-top: 20px; font-size: 20px; background: rgba(255,255,255,0.1); padding: 10px 20px; border-radius: 5px; border: 1px solid #ff4655;">👉 點擊任意地方進入靶場 👈</p>
+    </div>
+
+    <div id="ui">
+        <div>擊殺假人: <span id="score" class="stat-val">0</span></div>
+        <div>假人目前血量: <span id="target-hp">150</span> / 150</div>
+        <div style="font-size: 14px; color: #00ff00; margin-top: 5px;">傷害設定：頭部 <span style="color:#ff4655">150</span> | 身體 <span style="color:#ffcc00">50</span> | 腿部 <span style="color:#3399ff">30</span></div>
+    </div>
+
+    <div id="combat-log"></div>
+    <div id="ammo-display">30 / 30</div>
+    <div id="reload-prompt"> AMMUNITION DEPLETED (請按 R 鍵裝彈) </div>
+    
+    <div id="crosshair-container">
+        <div id="ch-top" class="ch-line" style="width: 2px; height: 6px; left: 49px;"></div>
+        <div id="ch-bottom" class="ch-line" style="width: 2px; height: 6px; left: 49px;"></div>
+        <div id="ch-left" class="ch-line" style="width: 6px; height: 2px; top: 49px;"></div>
+        <div id="ch-right" class="ch-line" style="width: 6px; height: 2px; top: 49px;"></div>
+    </div>
+
+    <div id="game-container"></div>
+
+    <script>
+        const CONFIG = {
+            MAX_AMMO: 30,             
+            FIRE_RATE: 100,           
+            DUMMY_HP: 150,            
+            DAMAGE: { HEAD: 150, BODY: 50, LEGS: 30 }
+        };
+
+        let scene, camera, renderer, gunGroup;
+        let score = 0;
